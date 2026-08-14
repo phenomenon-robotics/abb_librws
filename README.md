@@ -1,114 +1,270 @@
-# abb_librws
+# abb_librws — RWS 2.0 / RobotWare 7
 
-[![Build Status: Ubuntu Bionic (Actions)](https://github.com/ros-industrial/abb_librws/workflows/CI%20-%20Ubuntu%20Bionic/badge.svg?branch=master)](https://github.com/ros-industrial/abb_librws/actions?query=workflow%3A%22CI+-+Ubuntu+Bionic%22)
-[![Build Status: Ubuntu Focal (Actions)](https://github.com/ros-industrial/abb_librws/workflows/CI%20-%20Ubuntu%20Focal/badge.svg?branch=master)](https://github.com/ros-industrial/abb_librws/actions?query=workflow%3A%22CI+-+Ubuntu+Focal%22)
-[![Github Issues](https://img.shields.io/github/issues/ros-industrial/abb_librws.svg)](http://github.com/ros-industrial/abb_librws/issues)
-
-[![license - bsd 3 clause](https://img.shields.io/:license-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
-
-[![support level: community](https://img.shields.io/badge/support%20level-community-lightgray.svg)](http://rosindustrial.org/news/2016/10/7/better-supporting-a-growing-ros-industrial-software-platform)
+[![RWS](https://img.shields.io/badge/RWS-2.0-blue.svg)](https://developercenter.robotstudio.com/api/RWS)
+[![RobotWare](https://img.shields.io/badge/RobotWare-7.2.0-blue.svg)](https://developercenter.robotstudio.com/)
+[![branch](https://img.shields.io/badge/branch-rws__v2-orange.svg)](https://github.com/phenomenon-robotics/abb_librws/tree/rws_v2)
+[![GitHub Issues](https://img.shields.io/github/issues/phenomenon-robotics/abb_librws.svg)](https://github.com/phenomenon-robotics/abb_librws/issues)
+[![license - BSD 3-Clause](https://img.shields.io/\:license-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 
 ## Important Notes
 
-RobotWare versions `7.0` and higher are currently incompatible with *abb_librws* (due to RWS `1.0` being replaced by RWS `2.0`). See [this](http://developercenter.robotstudio.com/webservice) for more information about the different RWS versions.
+This repository is a fork of the original [ros-industrial/abb_librws](https://github.com/ros-industrial/abb_librws) project.
 
-Pull request [abb_librws#69](https://github.com/ros-industrial/abb_librws/pull/69) turned this package from a Catkin package into a plain CMake package. ROS users may use any of the following build tools to build the library:
+The original library was developed for **Robot Web Services (RWS) 1.0** and RobotWare 6.x. Starting with RobotWare 7, ABB replaced RWS 1.0 with **RWS 2.0**, making the original implementation incompatible with newer controllers.
 
-* ROS 1: `catkin_make_isolated` or [catkin_tools](https://catkin-tools.readthedocs.io/en/latest/index.html).
-* ROS 2: [colcon](https://colcon.readthedocs.io/en/released/).
+The `rws_v2` branch of this fork adapts `abb_librws` to **RWS 2.0** and has been developed against:
+
+* **RobotWare 7.2.0**
+* **Robot Web Services 2.0**
+* ABB controllers using the RWS 2.0 HTTPS interface
+
+For RobotWare 6.x / RWS 1.0 systems, use the original [ros-industrial/abb_librws](https://github.com/ros-industrial/abb_librws) repository.
+
+> **Project status:** This branch is currently under development. Although the library has been adapted and used with RobotWare 7.2.0, not every API exposed by the original `abb_librws` library has necessarily been validated against RWS 2.0.
+
+## RWS 2.0 Changes
+
+The `rws_v2` branch contains changes required for communication with RobotWare 7.x controllers through RWS 2.0.
+
+The main changes include:
+
+* HTTPS communication using POCO `HTTPSClientSession`.
+
+* RWS 2.0 response negotiation using:
+
+  `Accept: application/xhtml+xml;v=2.0`
+
+* RWS 2.0 form requests using:
+
+  `Content-Type: application/x-www-form-urlencoded;v=2.0`
+
+* Updated RWS resource and service URLs.
+
+* Updated I/O signal access and write endpoints.
+
+* Updated RAPID symbol access paths.
+
+* Updated RAPID start and stop execution endpoints.
+
+* Support for requesting and releasing **EDIT mastership** when modifying RAPID symbols.
+
+* Updated XML/XHTML identifiers and parsing for RWS 2.0 responses.
+
+* HTTPS/WebSocket communication support required by the newer RWS interface.
+
+The objective is to preserve as much as possible of the public API of the original `abb_librws` library while adapting the underlying communication to RWS 2.0.
 
 ## Overview
 
-A C++ library for interfacing with ABB robot controllers supporting *Robot Web Services* (RWS) `1.0`. See the online [documentation](http://developercenter.robotstudio.com/webservice/api_reference) for a detailed description of what RWS `1.0` is and how to use it.
+`abb_librws` is a C++ library for interfacing with ABB robot controllers through **Robot Web Services (RWS)**.
 
-* See [abb_libegm](https://github.com/ros-industrial/abb_libegm) for a companion library that interfaces with *Externally Guided Motion* (EGM).
-* See StateMachine Add-In ([1.0](https://robotapps.robotstudio.com/#/viewApp/7fa7065f-457f-47ce-98d7-c04882e703ee) or [1.1](https://robotapps.robotstudio.com/#/viewApp/c163de01-792e-4892-a290-37dbe050b6e1)) for an optional *RobotWare Add-In* that can be useful when configuring an ABB robot controller for use with this library.
+This fork targets **RWS 2.0**, used by RobotWare 7.x controllers.
 
-Please note that this package has not been productized, it is provided "as-is" and only limited support can be expected.
+ABB's current RWS documentation is available here:
+
+[ABB Robot Web Services documentation](https://developercenter.robotstudio.com/api/RWS)
+
+See also [abb_libegm](https://github.com/ros-industrial/abb_libegm) for a companion library that interfaces with ABB's **Externally Guided Motion (EGM)** functionality.
+
+Please note that this package has not been productized. It is provided **as-is**, and only limited support should be expected.
 
 ### Sketch
 
-The following is a conceptual sketch of how this RWS library can be viewed, in relation to an ABB robot controller as well as the EGM companion library mentioned above. The optional *StateMachine Add-In* is related to the robot controller's RAPID program and system configuration.
+The following conceptual sketch from the original project illustrates how the RWS library interacts with an ABB robot controller and the EGM companion library.
 
 ![RWS sketch](docs/images/rws_sketch.png)
 
-### Requirements
+## Requirements
 
-* RobotWare version `6.0` or higher (less than `7.0`, which uses RWS `2.0`).
+This branch is intended for:
+
+* RobotWare **7.x**
+* Robot Web Services **2.0**
+* Tested during development with RobotWare **7.2.0**
+* A controller with RWS access enabled
+* HTTPS access to the robot controller
 
 ### Dependencies
 
-* [POCO C++ Libraries](https://pocoproject.org) (`>= 1.4.3` due to WebSocket support)
+* [POCO C++ Libraries](https://pocoproject.org)
 
-### Limitations
+  * Foundation
+  * Net
+  * NetSSL
+  * Util
+  * XML
+* CMake
+* A C++ compiler with support for the project
 
-RWS provides access to several services and resources in the robot controller, and this library currently support the following:
+POCO `>= 1.4.3` is required due to WebSocket support.
 
-* Reading/writing of IO-signals.
-* Reading/writing of RAPID data.
-* Reading of RAPID data properties.
-* Starting/stopping/resetting the RAPID program.
-* Subscriptions (i.e. receiving notifications when resources are updated).
-* Uploading/downloading/removing files.
-* Checking controller state (e.g. motors on/off, auto/manual mode and RAPID execution running/stopped).
-* Reading the joint/Cartesian values of a mechanical unit.
-* Register as a local/remote user (e.g. for interaction during manual mode).
-* Turning the motors on/off.
-* Reading of current RobotWare version and available tasks in the robot system.
+## HTTPS Connection
 
-### Recommendations
+RWS 2.0 uses HTTPS.
 
-* This library has been verified to work with RobotWare `6.08.00.01`. Other versions are expected to work, but this cannot be guaranteed at the moment.
-* It is a good idea to perform RobotStudio simulations before working with a real robot.
-* It is prudent to familiarize oneself with general safety regulations (e.g. described in ABB manuals).
-* Consider cyber security aspects, before connecting robot controllers to networks.
+When connecting to a RobotWare 7 controller, the HTTPS port should be specified when necessary. ABB controllers normally expose the RWS HTTPS interface on port `443`.
+
+For example:
+
+```cpp
+abb::rws::RWSClient client(
+    "192.168.125.1",
+    443,
+    "<username>",
+    "<password>");
+```
+
+### TLS Certificate Verification
+
+The current implementation creates the POCO SSL context with certificate verification disabled.
+
+This is convenient when communicating with controllers using ABB/self-signed certificates, but it means that the server certificate is **not authenticated by the client**.
+
+This configuration should therefore only be used on trusted robot networks. Production deployments should consider enabling proper certificate verification.
+
+## Building
+
+Pull request [abb_librws#69](https://github.com/ros-industrial/abb_librws/pull/69) converted the original project from a Catkin package into a plain CMake package.
+
+ROS users can therefore build it using several approaches:
+
+* ROS 1: `catkin_make_isolated` or [catkin_tools](https://catkin-tools.readthedocs.io/en/latest/index.html)
+* ROS 2: [colcon](https://colcon.readthedocs.io/en/released/)
+* Standalone: CMake
+
+To build the RWS 2.0 branch directly:
+
+```bash
+git clone --branch rws_v2 https://github.com/phenomenon-robotics/abb_librws.git
+cd abb_librws
+
+mkdir build
+cd build
+
+cmake ..
+make -j$(nproc)
+```
+
+## Supported Functionality
+
+RWS provides access to many resources in the robot controller.
+
+The library exposes functionality for:
+
+* Reading and writing I/O signals.
+* Reading and writing RAPID data.
+* Reading RAPID data properties.
+* Starting, stopping and resetting RAPID execution.
+* Subscriptions and WebSocket notifications.
+* Uploading, downloading and removing files.
+* Reading controller state.
+* Reading controller operation mode.
+* Reading mechanical unit joint and Cartesian values.
+* Registering as a local/remote user.
+* Turning controller motors on/off.
+* Reading and setting the RAPID speed ratio.
+* Reading the current RobotWare system information.
+* Reading available RAPID tasks.
+
+Because RWS changed significantly between version 1.0 and 2.0, the presence of an API in the library does **not automatically imply that it has been fully validated against RobotWare 7.2.0**.
+
+Please report RWS 2.0 compatibility issues through the repository's [issue tracker](https://github.com/phenomenon-robotics/abb_librws/issues).
 
 ## Usage Hints
 
-This is a generic library, which can be used together with any RAPID program and system configuration. The library's primary classes are:
+This is a generic library that can be used together with different RAPID programs and robot system configurations.
 
-* [POCOClient](include/abb_librws/rws_poco_client.h): Sets up and manages HTTP and WebSocket communication and is unaware of the RWS protocol.
-* [RWSClient](include/abb_librws/rws_client.h): Inherits from `POCOClient` and provides interaction methods for using the RWS services and resources.
-* [RWSInterface](include/abb_librws/rws_interface.h): Encapsulates an `RWSClient` instance and provides more user-friendly methods for using the RWS services and resources.
-* [RWSStateMachineInterface](include/abb_librws/rws_state_machine_interface.h): Inherits from `RWSInterface` and has been designed to interact with the aforementioned *StateMachine Add-In*. The interface knows about the custom RAPID variables and routines, as well as system configurations, loaded by the RobotWare Add-In.
+The primary classes are:
 
-The optional *StateMachine Add-In* for RobotWare can be used in combination with any of the classes above, but it works especially well with the `RWSStateMachineInterface` class.
+* [POCOClient](include/abb_librws/rws_poco_client.h)
+  Sets up and manages HTTPS and WebSocket communication. It is unaware of the higher-level RWS protocol.
 
-### StateMachine Add-In [Optional]
+* [RWSClient](include/abb_librws/rws_client.h)
+  Inherits from `POCOClient` and provides methods for accessing RWS services and resources.
 
-The purpose of the RobotWare Add-In is to *ease the setup* of ABB robot controllers. It is made for both *real controllers* and *virtual controllers* (simulated in RobotStudio). If the Add-In is selected during a RobotWare system installation, then the Add-In will load several RAPID modules and system configurations based on the system specifications (e.g. number of robots and present options).
+* [RWSInterface](include/abb_librws/rws_interface.h)
+  Encapsulates an `RWSClient` instance and provides higher-level convenience methods.
 
-The RAPID modules and configurations constitute a customizable, but ready to run, RAPID program which contains a state machine implementation. Each motion task in the robot system receives its own state machine instance, and the intention is to use this in combination with external systems that require interaction with the robot(s). The following is a conceptual sketch of the RAPID program's execution flow.
+* [RWSStateMachineInterface](include/abb_librws/rws_state_machine_interface.h)
+  Inherits from `RWSInterface` and provides the original integration with the ROS-Industrial StateMachine Add-In.
 
-<p align="center">
-  <img src="docs/images/statemachine_addin_sketch.png" width="500">
-</p>
+## StateMachine Add-In
 
-To install the Add-In:
+The original `abb_librws` project contains support for the ROS-Industrial **StateMachine Add-In** through `RWSStateMachineInterface`.
 
-1. Go to the *Add-Ins* tab in RobotStudio.
-2. Search for *StateMachine Add-In* in the *RobotApps* window.
-3. Select the desired Add-In version and retrieve it by pressing the *Add* button.
-4. Verify that the Add-In was added to the list *Installed Packages*.
-5. The Add-In should appear as an option during the installation of a RobotWare system.
+This code is retained in this fork for compatibility with the original library.
 
-See the Add-In's user manual ([1.0](https://robotapps.blob.core.windows.net/appreferences/docs/27e5bd15-b5ec-401d-986a-30c9d2934e97UserManual.pdf) or [1.1](https://robotapps.blob.core.windows.net/appreferences/docs/cd504500-80e2-4cb6-9419-c60ea4ad6d56UserManual.pdf)) for more details, as well as for install instructions for RobotWare systems. The manual can also be accessed by right-clicking on the Add-In in the *Installed Packages* list and selecting *Documentation*.
+However, **StateMachine Add-In compatibility with RobotWare 7.x has not been validated as part of the RWS 2.0 migration**.
+
+Users depending on `RWSStateMachineInterface` should therefore verify the Add-In and RAPID configuration independently before relying on it with RobotWare 7 controllers.
+
+For information about the original implementation, refer to the [upstream abb_librws repository](https://github.com/ros-industrial/abb_librws).
+
+## Recommendations
+
+* Test applications using RobotStudio and a Virtual Controller before connecting them to a real robot.
+* Validate every RWS operation required by your application against the exact RobotWare version used in production.
+* Be familiar with ABB robot safety requirements before remotely controlling controller functionality.
+* Consider network and cyber-security implications before exposing a robot controller to external networks.
+* Do not expose the RWS interface directly to untrusted networks.
+* Consider enabling TLS certificate verification for production systems.
+
+## Compatibility
+
+| Branch / project                        | RWS version | RobotWare | Status                           |
+| --------------------------------------- | ----------: | --------: | -------------------------------- |
+| `ros-industrial/abb_librws`             |         1.0 |       6.x | Original upstream implementation |
+| `phenomenon-robotics/abb_librws:rws_v2` |         2.0 |       7.x | Development branch               |
+| `rws_v2` tested target                  |         2.0 |     7.2.0 | Tested during development        |
+
+## Contributing
+
+Contributions and RWS 2.0 compatibility fixes are welcome.
+
+When reporting an issue, please include:
+
+* RobotWare version.
+* Controller type.
+* RWS request URI.
+* HTTP method.
+* HTTP response code.
+* Relevant RWS response body.
+* A short code example reproducing the problem.
+
+Issues can be submitted through:
+
+[phenomenon-robotics/abb_librws/issues](https://github.com/phenomenon-robotics/abb_librws/issues)
+
+## Upstream Project
+
+This project is based on:
+
+[ros-industrial/abb_librws](https://github.com/ros-industrial/abb_librws)
+
+The original project and its contributors provided the architecture and implementation on which this RWS 2.0 adaptation is based.
 
 ## Acknowledgements
 
-The **core development** has been supported by the European Union's Horizon 2020 project [SYMBIO-TIC](http://www.symbio-tic.eu/).
-The SYMBIO-TIC project has received funding from the European Union's Horizon 2020 research and innovation programme under grant agreement no. 637107.
+The **core development** of the original `abb_librws` project was supported by the European Union's Horizon 2020 project [SYMBIO-TIC](http://www.symbio-tic.eu/).
+
+The SYMBIO-TIC project received funding from the European Union's Horizon 2020 research and innovation programme under grant agreement no. 637107.
 
 <img src="docs/images/symbio_tic_logo.png" width="250">
 
-The **open-source process** has been supported by the European Union's Horizon 2020 project [ROSIN](http://rosin-project.eu/).
-The ROSIN project has received funding from the European Union's Horizon 2020 research and innovation programme under grant agreement no. 732287.
+The **open-source process** was supported by the European Union's Horizon 2020 project [ROSIN](http://rosin-project.eu/).
+
+The ROSIN project received funding from the European Union's Horizon 2020 research and innovation programme under grant agreement no. 732287.
 
 <img src="docs/images/rosin_logo.png" width="250">
 
-The opinions expressed reflects only the author's view and reflects in no way the European Commission's opinions.
-The European Commission is not responsible for any use that may be made of the contained information.
+The opinions expressed reflect only the authors' views and in no way reflect the opinions of the European Commission. The European Commission is not responsible for any use that may be made of the contained information.
 
 ### Special Thanks
 
-Special thanks to [gavanderhoorn](https://github.com/gavanderhoorn) for guidance with open-source practices and ROS-Industrial conventions.
+Special thanks to [gavanderhoorn](https://github.com/gavanderhoorn) for guidance regarding open-source practices and ROS-Industrial conventions.
+
+## License
+
+This project retains the **BSD 3-Clause License** of the original `abb_librws` project.
+
+See [LICENSE](LICENSE) for details.
