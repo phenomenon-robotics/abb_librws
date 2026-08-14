@@ -42,6 +42,8 @@
 
 #include "abb_librws/rws_poco_client.h"
 
+#include <iostream>
+
 using namespace Poco;
 using namespace Poco::Net;
 
@@ -233,12 +235,13 @@ POCOClient::POCOResult POCOClient::httpDelete(const std::string& uri)
   return makeHTTPRequest(HTTPRequest::HTTP_DELETE, uri);
 }
 
-POCOClient::POCOResult POCOClient::makeHTTPRequest(const std::string& method,
-                                                   const std::string& uri,
-                                                   const std::string& content)
+POCOClient::POCOResult POCOClient::makeHTTPRequest(
+    const std::string& method,
+    const std::string& uri,
+    const std::string& content)
 {
   // Lock the object's mutex. It is released when the method goes out of scope.
-  ScopedLock<Mutex> lock(http_mutex_);
+  ScopedLock lock(http_mutex_);
 
   // Result of the communication.
   POCOResult result;
@@ -246,11 +249,21 @@ POCOClient::POCOResult POCOClient::makeHTTPRequest(const std::string& method,
   // The response and the request.
   HTTPResponse response;
   HTTPRequest request(method, uri, HTTPRequest::HTTP_1_1);
+
+  // RWS 2.0 response format.
+  // abb_librws expects the response to be XML/XHTML.
+  request.set(
+      "Accept",
+      "application/xhtml+xml;v=2.0");
+
   request.setCookies(cookies_);
   request.setContentLength(content.length());
+
+  // RWS 2.0 form content type.
   if (method == HTTPRequest::HTTP_POST || !content.empty())
   {
-    request.setContentType("application/x-www-form-urlencoded");
+    request.setContentType(
+        "application/x-www-form-urlencoded;v=2.0");
   }
 
   // Attempt the communication.
@@ -261,27 +274,35 @@ POCOClient::POCOResult POCOClient::makeHTTPRequest(const std::string& method,
     // Check if the server has sent an update for the cookies.
     std::vector<HTTPCookie> temp_cookies;
     response.getCookies(temp_cookies);
+
     for (size_t i = 0; i < temp_cookies.size(); ++i)
     {
       if (cookies_.find(temp_cookies[i].getName()) != cookies_.end())
       {
-        cookies_.set(temp_cookies[i].getName(), temp_cookies[i].getValue());
+        cookies_.set(
+            temp_cookies[i].getName(),
+            temp_cookies[i].getValue());
       }
       else
       {
-        cookies_.add(temp_cookies[i].getName(), temp_cookies[i].getValue());
+        cookies_.add(
+            temp_cookies[i].getName(),
+            temp_cookies[i].getValue());
       }
     }
 
-    // Check if there was a server error, if so, make another attempt with a clean sheet.
+    // Check if there was a server error.
+    // If so, make another attempt with a clean session.
     if (response.getStatus() >= HTTPResponse::HTTP_INTERNAL_SERVER_ERROR)
     {
       http_client_session_.reset();
       request.erase(HTTPRequest::COOKIE);
+
       sendAndReceive(result, request, response, content);
     }
 
-    // Check if the request was unauthorized, if so add credentials.
+    // Check if the request was unauthorized.
+    // If so, authenticate and resend the request.
     if (response.getStatus() == HTTPResponse::HTTP_UNAUTHORIZED)
     {
       authenticate(result, request, response, content);
@@ -293,20 +314,40 @@ POCOClient::POCOResult POCOClient::makeHTTPRequest(const std::string& method,
   {
     result.status = POCOResult::EXCEPTION_POCO_INVALID_ARGUMENT;
     result.exception_message = e.displayText();
+
+    std::cerr
+        << "[POCOClient::makeHTTPRequest] InvalidArgumentException: "
+        << result.exception_message
+        << std::endl;
   }
   catch (TimeoutException& e)
   {
     result.status = POCOResult::EXCEPTION_POCO_TIMEOUT;
     result.exception_message = e.displayText();
+
+    std::cerr
+        << "[POCOClient::makeHTTPRequest] TimeoutException: "
+        << result.exception_message
+        << std::endl;
   }
   catch (NetException& e)
   {
     result.status = POCOResult::EXCEPTION_POCO_NET;
     result.exception_message = e.displayText();
+
+    std::cerr
+        << "[POCOClient::makeHTTPRequest] NetException: "
+        << result.exception_message
+        << std::endl;
   }
 
   if (result.status != POCOResult::OK)
   {
+    std::cerr
+        << "[POCOClient::makeHTTPRequest] Request failed. "
+           "Clearing cookies and resetting HTTP session"
+        << std::endl;
+
     cookies_.clear();
     http_client_session_.reset();
   }

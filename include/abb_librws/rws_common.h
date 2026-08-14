@@ -714,6 +714,11 @@ struct SystemConstants
        */
       static const std::string ACTION_SET;
 
+        /**
+       * \brief Set action query.
+       */
+      static const std::string ACTION_SET_SIGNAL;
+
       /**
        * \brief Set controller state action query.
        */

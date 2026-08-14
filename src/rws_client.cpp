@@ -41,6 +41,8 @@
 
 #include "abb_librws/rws_client.h"
 
+#include <iostream>
+
 namespace
 {
 static const char EXCEPTION_CREATE_STRING[]{"Failed to create string"};
@@ -164,15 +166,31 @@ RWSClient::RWSResult RWSClient::getMechanicalUnitStaticInfo(const std::string& m
   return evaluatePOCOResult(httpGet(uri), evaluation_conditions);
 }
 
-RWSClient::RWSResult RWSClient::getMechanicalUnitDynamicInfo(const std::string& mechunit)
+RWSClient::RWSResult RWSClient::getMechanicalUnitDynamicInfo(
+    const std::string& mechunit)
 {
-  std::string uri = generateMechanicalUnitPath(mechunit) + "?resource=dynamic";
+  if (mechunit.empty())
+  {
+    std::cerr
+        << "[RWSClient::getMechanicalUnitDynamicInfo] ERROR: "
+        << "Mechanical unit name is empty"
+        << std::endl;
+  }
+
+  std::string uri =
+      generateMechanicalUnitPath(mechunit) + "?resource=dynamic";
 
   EvaluationConditions evaluation_conditions;
   evaluation_conditions.parse_message_into_xml = true;
-  evaluation_conditions.accepted_outcomes.push_back(HTTPResponse::HTTP_OK);
+  evaluation_conditions.accepted_outcomes.push_back(
+      HTTPResponse::HTTP_OK);
 
-  return evaluatePOCOResult(httpGet(uri), evaluation_conditions);
+  RWSResult result =
+      evaluatePOCOResult(
+          httpGet(uri),
+          evaluation_conditions);
+
+  return result;
 }
 
 RWSClient::RWSResult RWSClient::getMechanicalUnitJointTarget(const std::string& mechunit)
@@ -272,7 +290,11 @@ RWSClient::RWSResult RWSClient::getRobotWareSystem()
   evaluation_conditions.parse_message_into_xml = true;
   evaluation_conditions.accepted_outcomes.push_back(HTTPResponse::HTTP_OK);
 
-  return evaluatePOCOResult(httpGet(uri), evaluation_conditions);
+  const auto http_result = httpGet(uri);
+
+  auto result = evaluatePOCOResult(http_result, evaluation_conditions);
+
+  return result;
 }
 
 RWSClient::RWSResult RWSClient::getSpeedRatio()
@@ -368,28 +390,220 @@ RWSClient::RWSResult RWSClient::getRAPIDSymbolProperties(const RAPIDResource& re
   return evaluatePOCOResult(httpGet(uri), evaluation_conditions);
 }
 
-RWSClient::RWSResult RWSClient::setIOSignal(const std::string& iosignal, const std::string& value)
+RWSClient::RWSResult RWSClient::setIOSignal(
+    const std::string& iosignal,
+    const std::string& value)
 {
-  std::string uri = generateIOSignalPath(iosignal) + "?" + Queries::ACTION_SET;
-  std::string content = Identifiers::LVALUE + "=" + value;
+  std::cout << "[RWSClient::setIOSignal] Setting I/O signal" << std::endl;
+  std::cout << "[RWSClient::setIOSignal] Signal: " << iosignal << std::endl;
+  std::cout << "[RWSClient::setIOSignal] Value: " << value << std::endl;
+
+  std::string uri =
+      generateIOSignalPath(iosignal) + Queries::ACTION_SET_SIGNAL;
+
+  std::string content =
+      Identifiers::LVALUE + "=" + value;
+
+  std::cout << "[RWSClient::setIOSignal] URI: " << uri << std::endl;
+  std::cout << "[RWSClient::setIOSignal] POST content: " << content << std::endl;
 
   EvaluationConditions evaluation_conditions;
   evaluation_conditions.parse_message_into_xml = false;
-  evaluation_conditions.accepted_outcomes.push_back(HTTPResponse::HTTP_NO_CONTENT);
+  evaluation_conditions.accepted_outcomes.push_back(
+      HTTPResponse::HTTP_NO_CONTENT);
 
-  return evaluatePOCOResult(httpPost(uri, content), evaluation_conditions);
+  std::cout << "[RWSClient::setIOSignal] Sending HTTP POST..." << std::endl;
+
+  auto poco_result = httpPost(uri, content);
+
+  std::cout << "[RWSClient::setIOSignal] HTTP POST completed" << std::endl;
+
+  auto result =
+      evaluatePOCOResult(poco_result, evaluation_conditions);
+
+  std::cout << "[RWSClient::setIOSignal] Request evaluation completed"
+            << std::endl;
+
+  return result;
 }
 
-RWSClient::RWSResult RWSClient::setRAPIDSymbolData(const RAPIDResource& resource, const std::string& data)
+RWSClient::RWSResult RWSClient::setRAPIDSymbolData(
+    const RAPIDResource& resource,
+    const std::string& data)
 {
-  std::string uri = generateRAPIDDataPath(resource) + "?" + Queries::ACTION_SET;
+  std::string uri = generateRAPIDDataPath(resource) + "?initval=false";
   std::string content = Identifiers::VALUE + "=" + data;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Starting RAPID symbol write"
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] URI: "
+      << uri
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Data: "
+      << data
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] POST content: "
+      << content
+      << std::endl;
+
+
+  // ------------------------------------------------------------
+  // Request EDIT mastership
+  // ------------------------------------------------------------
+
+  const std::string mastership_request_uri =
+      "/rw/mastership/edit/request";
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Requesting EDIT mastership..."
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Mastership request URI: "
+      << mastership_request_uri
+      << std::endl;
+
+
+  EvaluationConditions mastership_conditions;
+  mastership_conditions.parse_message_into_xml = false;
+  mastership_conditions.accepted_outcomes.push_back(
+      HTTPResponse::HTTP_NO_CONTENT);
+
+
+  auto mastership_poco_result =
+      httpPost(mastership_request_uri);
+
+  auto mastership_result =
+      evaluatePOCOResult(
+          mastership_poco_result,
+          mastership_conditions);
+
+
+  if (!mastership_result.success)
+  {
+    std::cerr
+        << "[RWSClient::setRAPIDSymbolData] ERROR: Failed to acquire EDIT mastership"
+        << std::endl;
+
+    std::cerr
+        << "[RWSClient::setRAPIDSymbolData] Error message: "
+        << mastership_result.error_message
+        << std::endl;
+
+    return mastership_result;
+  }
+
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] EDIT mastership acquired successfully"
+      << std::endl;
+
+
+  // ------------------------------------------------------------
+  // Write RAPID symbol
+  // ------------------------------------------------------------
 
   EvaluationConditions evaluation_conditions;
   evaluation_conditions.parse_message_into_xml = false;
-  evaluation_conditions.accepted_outcomes.push_back(HTTPResponse::HTTP_NO_CONTENT);
+  evaluation_conditions.accepted_outcomes.push_back(
+      HTTPResponse::HTTP_NO_CONTENT);
 
-  return evaluatePOCOResult(httpPost(uri, content), evaluation_conditions);
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Sending RAPID symbol HTTP POST..."
+      << std::endl;
+
+
+  auto poco_result =
+      httpPost(uri, content);
+
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] RAPID symbol HTTP POST completed"
+      << std::endl;
+
+
+  auto result =
+      evaluatePOCOResult(
+          poco_result,
+          evaluation_conditions);
+
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] RAPID symbol request evaluation completed"
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Write success: "
+      << (result.success ? "true" : "false")
+      << std::endl;
+
+
+  if (!result.success)
+  {
+    std::cerr
+        << "[RWSClient::setRAPIDSymbolData] RAPID symbol write failed: "
+        << result.error_message
+        << std::endl;
+  }
+
+
+  // ------------------------------------------------------------
+  // Release EDIT mastership
+  //
+  // IMPORTANT:
+  // Do this even if the RAPID write failed.
+  // ------------------------------------------------------------
+
+  const std::string mastership_release_uri =
+      "/rw/mastership/edit/release";
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Releasing EDIT mastership..."
+      << std::endl;
+
+  std::cout
+      << "[RWSClient::setRAPIDSymbolData] Mastership release URI: "
+      << mastership_release_uri
+      << std::endl;
+
+
+  auto release_poco_result =
+      httpPost(mastership_release_uri);
+
+  auto release_result =
+      evaluatePOCOResult(
+          release_poco_result,
+          mastership_conditions);
+
+
+  if (!release_result.success)
+  {
+    std::cerr
+        << "[RWSClient::setRAPIDSymbolData] WARNING: Failed to release EDIT mastership"
+        << std::endl;
+
+    std::cerr
+        << "[RWSClient::setRAPIDSymbolData] Release error: "
+        << release_result.error_message
+        << std::endl;
+  }
+  else
+  {
+    std::cout
+        << "[RWSClient::setRAPIDSymbolData] EDIT mastership released successfully"
+        << std::endl;
+  }
+
+
+  return result;
 }
 
 RWSClient::RWSResult RWSClient::setRAPIDSymbolData(const RAPIDResource& resource, const RAPIDSymbolDataAbstract& data)
@@ -399,7 +613,7 @@ RWSClient::RWSResult RWSClient::setRAPIDSymbolData(const RAPIDResource& resource
 
 RWSClient::RWSResult RWSClient::startRAPIDExecution()
 {
-  std::string uri = Resources::RW_RAPID_EXECUTION + "?" + Queries::ACTION_START;
+  std::string uri = Resources::RW_RAPID_EXECUTION + Queries::ACTION_START;
   std::string content = "regain=continue&execmode=continue&cycle=forever&condition=none&stopatbp=disabled&alltaskbytsp=false";
 
   EvaluationConditions evaluation_conditions;
@@ -411,7 +625,7 @@ RWSClient::RWSResult RWSClient::startRAPIDExecution()
 
 RWSClient::RWSResult RWSClient::stopRAPIDExecution()
 {
-  std::string uri = Resources::RW_RAPID_EXECUTION + "?" + Queries::ACTION_STOP;
+  std::string uri = Resources::RW_RAPID_EXECUTION + Queries::ACTION_STOP;
   std::string content = "stopmode=stop";
 
   EvaluationConditions evaluation_conditions;
@@ -664,22 +878,44 @@ RWSClient::RWSResult RWSClient::registerRemoteUser(const std::string& username,
  * Auxiliary methods
  */
 
-RWSClient::RWSResult RWSClient::evaluatePOCOResult(const POCOResult& poco_result,
-                                                   const EvaluationConditions& conditions)
+RWSClient::RWSResult RWSClient::evaluatePOCOResult(
+    const POCOResult& poco_result,
+    const EvaluationConditions& conditions)
 {
+  if (!poco_result.exception_message.empty())
+  {
+    std::cout
+        << "[RWSClient::evaluatePOCOResult] POCO exception message: "
+        << poco_result.exception_message
+        << std::endl;
+  }
+
   RWSResult result;
 
-  checkAcceptedOutcomes(&result, poco_result, conditions);
+  checkAcceptedOutcomes(
+      &result,
+      poco_result,
+      conditions);
 
   if (result.success && conditions.parse_message_into_xml)
   {
-    parseMessage(&result, poco_result);
+    const std::string& response_content =
+        poco_result.poco_info.http.response.content;
+
+    parseMessage(
+        &result,
+        poco_result);
+  }
+  else
+  {
+    // Skipping XML parse
   }
 
   if (log_.size() >= LOG_SIZE)
   {
     log_.pop_back();
   }
+
   log_.push_front(poco_result);
 
   return result;
@@ -775,7 +1011,7 @@ std::string RWSClient::generateConfigurationPath(const std::string& topic, const
 
 std::string RWSClient::generateIOSignalPath(const std::string& iosignal)
 {
-  return Resources::RW_IOSYSTEM_SIGNALS + "/" + iosignal;
+  return Resources::RW_IOSYSTEM_SIGNALS + iosignal;
 }
 
 std::string RWSClient::generateMechanicalUnitPath(const std::string& mechunit)
@@ -785,7 +1021,7 @@ std::string RWSClient::generateMechanicalUnitPath(const std::string& mechunit)
 
 std::string RWSClient::generateRAPIDDataPath(const RAPIDResource& resource)
 {
-  return Resources::RW_RAPID_SYMBOL_DATA_RAPID + "/" + resource.task + "/" + resource.module + "/" + resource.name;
+  return Resources::RW_RAPID_SYMBOL_DATA_RAPID + "/" + resource.task + "/" + resource.module + "/" + resource.name + "/data";
 }
 
 std::string RWSClient::generateRAPIDPropertiesPath(const RAPIDResource& resource)

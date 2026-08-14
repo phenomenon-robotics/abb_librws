@@ -38,11 +38,14 @@
 #define RWS_POCO_CLIENT_H
 
 #include "Poco/Mutex.h"
-#include "Poco/Net/HTTPClientSession.h"
+#include <Poco/Net/Context.h>
+#include <Poco/Net/HTTPSClientSession.h>
 #include "Poco/Net/HTTPCredentials.h"
 #include "Poco/Net/HTTPResponse.h"
 #include "Poco/Net/WebSocket.h"
 #include "Poco/SharedPtr.h"
+
+#include <iostream>
 
 namespace abb
 {
@@ -242,24 +245,39 @@ public:
     std::string toString(const bool verbose = false, const size_t indent = 0) const;
   };
 
-  /**
-   * \brief A constructor.
-   *
-   * \param ip_address for the remote server's IP address.
-   * \param port for the remote server's port.
-   * \param username for the username to the remote server's authentication process.
-   * \param password for the password to the remote server's authentication process.
-   */
   POCOClient(const std::string& ip_address,
-             const Poco::UInt16 port,
-             const std::string& username,
-             const std::string& password)
+            const Poco::UInt16 port,
+            const std::string& username,
+            const std::string& password)
   :
-  http_client_session_(ip_address, port),
+  ssl_context_(
+      new Poco::Net::Context(
+          Poco::Net::Context::CLIENT_USE,
+          "",
+          Poco::Net::Context::VERIFY_NONE)),
+  http_client_session_(ip_address, port, ssl_context_),
   http_credentials_(username, password)
   {
+    std::cout
+        << "[POCOClient::POCOClient] Creating HTTPS client"
+        << std::endl;
+
+    std::cout
+        << "[POCOClient::POCOClient] Server: "
+        << ip_address << ":" << port
+        << std::endl;
+
+    std::cout
+        << "[POCOClient::POCOClient] SSL certificate verification: DISABLED"
+        << std::endl;
+
     http_client_session_.setKeepAlive(true);
-    http_client_session_.setTimeout(Poco::Timespan(DEFAULT_HTTP_TIMEOUT));
+    http_client_session_.setTimeout(
+        Poco::Timespan(DEFAULT_HTTP_TIMEOUT));
+
+    std::cout
+        << "[POCOClient::POCOClient] HTTPS client configured"
+        << std::endl;
   }
 
   /**
@@ -459,7 +477,9 @@ private:
   /**
    * \brief A HTTP client session.
    */
-  Poco::Net::HTTPClientSession http_client_session_;
+  Poco::Net::Context::Ptr ssl_context_;
+  Poco::Net::HTTPSClientSession http_client_session_;
+  
 
   /**
    * \brief HTTP credentials for the remote server's access authentication process.

@@ -41,6 +41,10 @@
 #include "abb_librws/rws_interface.h"
 #include "abb_librws/rws_rapid.h"
 
+#include <iostream>
+
+#include <iostream>
+
 namespace
 {
 static const char EXCEPTION_GET_CFG[]{"Failed to get configuration instances"};
@@ -638,64 +642,166 @@ bool RWSInterface::getMechanicalUnitStaticInfo(const std::string& mechunit, Mech
   return result;
 }
 
-bool RWSInterface::getMechanicalUnitDynamicInfo(const std::string& mechunit, MechanicalUnitDynamicInfo& dynamic_info)
+bool RWSInterface::getMechanicalUnitDynamicInfo(
+    const std::string& mechunit,
+    MechanicalUnitDynamicInfo& dynamic_info)
 {
   bool result = false;
 
-  RWSClient::RWSResult rws_result = rws_client_.getMechanicalUnitDynamicInfo(mechunit);
+  RWSClient::RWSResult rws_result =
+      rws_client_.getMechanicalUnitDynamicInfo(mechunit);
 
-  if(rws_result.success)
+  if (rws_result.success)
   {
-    dynamic_info.tool_name = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "tool-name"));
-    dynamic_info.wobj_name = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "wobj-name"));
-    dynamic_info.payload_name = xmlFindTextContent(rws_result.p_xml_document,
-                                                   XMLAttribute("class", "payload-name"));
-    dynamic_info.total_payload_name = xmlFindTextContent(rws_result.p_xml_document,
-                                                         XMLAttribute("class", "total-payload-name"));
-    dynamic_info.status = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "status"));
-    dynamic_info.jog_mode = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "jog-mode"));
-    std::string mode = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "mode"));
-    std::string coord_system = xmlFindTextContent(rws_result.p_xml_document, XMLAttribute("class", "coord-system"));
+    dynamic_info.tool_name =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "tool-name"));
 
-    // Assume mechanical unit mode is unknown, update based on contents of 'mode'.
+    dynamic_info.wobj_name =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "wobj-name"));
+
+    dynamic_info.payload_name =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "payload-name"));
+
+    dynamic_info.total_payload_name =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "total-payload-name"));
+
+    dynamic_info.status =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "status"));
+
+    dynamic_info.jog_mode =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "jog-mode"));
+
+    std::string mode =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "mode"));
+
+    std::string coord_system =
+        xmlFindTextContent(
+            rws_result.p_xml_document,
+            XMLAttribute("class", "coord-system"));
+
+    // Assume mechanical unit mode is unknown,
+    // update based on contents of 'mode'.
     dynamic_info.mode = UNKNOWN_MODE;
 
-    if(mode == "Activated")
+    if (mode == "Activated")
     {
       dynamic_info.mode = ACTIVATED;
     }
-    else if(mode == "Deactivated")
+    else if (mode == "Deactivated")
     {
       dynamic_info.mode = DEACTIVATED;
     }
+    else
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Unknown mode value: '"
+          << mode
+          << "'"
+          << std::endl;
+    }
 
-    // Assume mechanical unit coordinate system is world, update based on contents of 'coord_system'.
+    // Assume mechanical unit coordinate system is world,
+    // update based on contents of 'coord_system'.
     dynamic_info.coord_system = RWSClient::WORLD;
 
-    if(coord_system == "Base")
+    if (coord_system == "Base")
     {
       dynamic_info.coord_system = RWSClient::BASE;
     }
-    else if(coord_system == "Tool")
+    else if (coord_system == "Tool")
     {
       dynamic_info.coord_system = RWSClient::TOOL;
+
     }
-    else if(coord_system == "Wobj")
+    else if (coord_system == "Wobj")
     {
       dynamic_info.coord_system = RWSClient::WOBJ;
     }
+    else
+    {
+      //Coordinate system is world, which is the default value.
+    }
 
     // Basic verification.
-    if(!dynamic_info.tool_name.empty() &&
-       !dynamic_info.wobj_name.empty() &&
-       !dynamic_info.payload_name.empty() &&
-       !dynamic_info.total_payload_name.empty() &&
-       !dynamic_info.status.empty() &&
-       !dynamic_info.jog_mode.empty() &&
-       dynamic_info.mode != UNKNOWN_MODE)
+    if (dynamic_info.tool_name.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: tool_name is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.wobj_name.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: wobj_name is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.payload_name.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: payload_name is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.total_payload_name.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: total_payload_name is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.status.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: status is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.jog_mode.empty())
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: jog_mode is empty"
+          << std::endl;
+    }
+
+    if (dynamic_info.mode == UNKNOWN_MODE)
+    {
+      std::cerr
+          << "[RWSInterface::getMechanicalUnitDynamicInfo] Verification failed: mode is UNKNOWN_MODE"
+          << std::endl;
+    }
+
+    if (!dynamic_info.tool_name.empty() &&
+        !dynamic_info.wobj_name.empty() &&
+        !dynamic_info.payload_name.empty() &&
+        !dynamic_info.total_payload_name.empty() &&
+        !dynamic_info.status.empty() &&
+        !dynamic_info.jog_mode.empty() &&
+        dynamic_info.mode != UNKNOWN_MODE)
     {
       result = true;
     }
+  }
+  else
+  {
+    std::cerr
+        << "[RWSInterface::getMechanicalUnitDynamicInfo] RWS request failed"
+        << std::endl;
   }
 
   return result;
@@ -910,21 +1016,43 @@ RWSInterface::SystemInfo RWSInterface::getSystemInfo()
 
   RWSClient::RWSResult rws_result = rws_client_.getRobotWareSystem();
 
-  std::vector<Poco::XML::Node*> node_list = xmlFindNodes(rws_result.p_xml_document, XMLAttributes::CLASS_SYS_SYSTEM_LI);
+  std::vector<Poco::XML::Node*> node_list =
+      xmlFindNodes(
+          rws_result.p_xml_document,
+          XMLAttributes::CLASS_SYS_SYSTEM_LI);
+
   for (size_t i = 0; i < node_list.size(); ++i)
   {
-    result.system_name = xmlFindTextContent(node_list.at(i), XMLAttributes::CLASS_NAME);
-    result.robot_ware_version = xmlFindTextContent(node_list.at(i), XMLAttributes::CLASS_RW_VERSION_NAME);
+    result.system_name =
+        xmlFindTextContent(
+            node_list.at(i),
+            XMLAttributes::CLASS_NAME);
+
+    result.robot_ware_version =
+        xmlFindTextContent(
+            node_list.at(i),
+            XMLAttributes::CLASS_RW_VERSION_NAME);
   }
 
-  node_list = xmlFindNodes(rws_result.p_xml_document, XMLAttributes::CLASS_SYS_OPTION_LI);
+  node_list =
+      xmlFindNodes(
+          rws_result.p_xml_document,
+          XMLAttributes::CLASS_SYS_OPTION_LI);
+
   for (size_t i = 0; i < node_list.size(); ++i)
   {
-    result.system_options.push_back(xmlFindTextContent(node_list.at(i), XMLAttributes::CLASS_OPTION));
+    const std::string option =
+        xmlFindTextContent(
+            node_list.at(i),
+            XMLAttributes::CLASS_OPTION);
+
+    result.system_options.push_back(option);
   }
 
-  result.system_type = xmlFindTextContent(rws_client_.getContollerService().p_xml_document,
-                                          XMLAttributes::CLASS_CTRL_TYPE);
+  result.system_type =
+      xmlFindTextContent(
+          rws_client_.getContollerService().p_xml_document,
+          XMLAttributes::CLASS_CTRL_TYPE);
 
   return result;
 }
